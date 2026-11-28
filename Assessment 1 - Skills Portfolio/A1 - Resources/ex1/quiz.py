@@ -160,3 +160,234 @@ class AlienMathsQuiz:
             panel, text="Back", font=("Arial", 10), bg="#334155", fg="white",
             width=10, pady=3, cursor="hand2", command=self.displayStartScreen
         ).pack(pady=(10, 0))
+
+        # Generate random numbers based on difficulty
+    def randomInt(self, difficulty: str) -> int:
+        if difficulty == "easy":
+            return random.randint(1, 9)
+        if difficulty == "moderate":
+            return random.randint(10, 99)
+        return random.randint(1000, 9999)
+
+    # Randomly choose addition or subtraction
+    def decideOperation(self) -> str:
+        return random.choice(["+", "-"])
+
+    # Start a new quiz and reset the game values
+    def _start_quiz(self, difficulty: str) -> None:
+        self.difficulty = difficulty
+        self.score = 0
+        self.hearts = MAX_HEARTS
+        self.question_num = 0
+        self._next_question()
+
+    # Generate the next question or display the results
+    def _next_question(self) -> None:
+        if self.hearts <= 0:
+            self.displayResults(self.score, game_over=True)
+            return
+        if self.question_num >= TOTAL_QUESTIONS:
+            self.displayResults(self.score, game_over=False)
+            return
+        self.question_num += 1
+        self.attempt = 1
+        self.question_done = False
+        self.time_left = QUESTION_TIME
+        self.num1 = self.randomInt(self.difficulty)
+        self.num2 = self.randomInt(self.difficulty)
+        self.operation = self.decideOperation()
+        self.correct_answer = (
+            self.num1 + self.num2 if self.operation == "+" else self.num1 - self.num2
+        )
+        self.displayProblem(self.num1, self.num2, self.operation)
+
+    # Display the maths question, timer and answer box
+    def displayProblem(self, num1: int, num2: int, operation: str) -> None:
+        self._clear_ui()
+        self.answer_var.set("")
+
+        card = tk.Frame(self.root, bg="#0f172a", bd=3, relief="ridge", padx=24, pady=16)
+        self.canvas.create_window(475, 218, window=card)
+
+        tk.Label(
+            card,
+            text=f"Question {self.question_num} of {TOTAL_QUESTIONS}   |   Score: {self.score}/100",
+            font=("Arial", 10, "bold"), bg="#0f172a", fg="#93c5fd"
+        ).pack(pady=(0, 4))
+
+        # Display hearts and countdown timer
+        hud = tk.Frame(card, bg="#0f172a")
+        hud.pack(fill="x", pady=(0, 8))
+        self.hearts_lbl = tk.Label(
+            hud, text=f"Hearts: {self._hearts_text()}",
+            font=("Arial", 11, "bold"), bg="#0f172a", fg="#f87171"
+        )
+        self.hearts_lbl.pack(side="left", padx=(0, 14))
+
+        self.timer_lbl = tk.Label(
+            hud, text=f"Time: {self.time_left}s",
+            font=("Arial", 11, "bold"), bg="#0f172a", fg="#4ade80"
+        )
+        self.timer_lbl.pack(side="right")
+
+        tk.Label(
+            card, text=f"{num1} {operation} {num2} =",
+            font=("Comic Sans MS", 24, "bold"), bg="#0f172a", fg="#fde047"
+        ).pack(pady=6)
+
+        self.feedback_lbl = tk.Label(
+            card, text="Attempt 1 of 2 (10 pts)",
+            font=("Arial", 10, "bold"), bg="#0f172a", fg="#cbd5e1"
+        )
+        self.feedback_lbl.pack(pady=(0, 6))
+
+        # Answer entry box
+        entry = tk.Entry(
+            card, textvariable=self.answer_var, font=("Arial", 16, "bold"),
+            width=12, justify="center"
+        )
+        entry.pack(pady=4)
+        entry.focus_set()
+        entry.bind("<Return>", lambda _e: self._submit_answer())
+
+        # Submit the user's answer
+        tk.Button(
+            card, text="Submit Answer", font=("Arial", 11, "bold"),
+            bg="#2563eb", fg="white", padx=18, pady=6, cursor="hand2",
+            command=self._submit_answer
+        ).pack(pady=(10, 2))
+
+        self.timer_id = self.root.after(1000, self._tick_timer)
+
+    # Update the countdown timer every second
+    def _tick_timer(self) -> None:
+        if self.question_done:
+            return
+        self.time_left -= 1
+        color = "#4ade80" if self.time_left > 10 else ("#fbbf24" if self.time_left > 5 else "#f87171")
+        self.timer_lbl.config(text=f"Time: {self.time_left}s", fg=color)
+
+        if self.time_left <= 0:
+            self._handle_timeout()
+        else:
+            self.timer_id = self.root.after(1000, self._tick_timer)
+
+    # Remove a heart when the player runs out of time
+    def _handle_timeout(self) -> None:
+        self.question_done = True
+        self.hearts -= 1
+        self.hearts_lbl.config(text=f"Hearts: {self._hearts_text()}")
+        self.feedback_lbl.config(
+            text=f"Time's up! -1 Heart! Answer was {self.correct_answer}.",
+            fg="#f87171",
+        )
+        self.advance_id = self.root.after(1200, self._next_question)
+
+    # Check the answer and award points based on the attempt
+    def isCorrect(self, user_answer: int, correct_answer: int, attempt: int) -> tuple[bool, int]:
+        if user_answer == correct_answer:
+            pts = 10 if attempt == 1 else 5
+            self.feedback_lbl.config(text=f"Correct! +{pts} points!", fg="#4ade80")
+            return True, pts
+        if attempt == 1:
+            self.feedback_lbl.config(
+                text="Wrong! Try once more (Attempt 2 of 2 for 5 pts).", fg="#fbbf24"
+            )
+        else:
+            self.feedback_lbl.config(
+                text=f"Wrong! -1 Heart! The answer was {correct_answer}.", fg="#f87171"
+            )
+        return False, 0
+
+    # Check the submitted answer and update the score or hearts
+    def _submit_answer(self) -> None:
+        if self.question_done:
+            return
+        raw = self.answer_var.get().strip()
+        try:
+            user_val = int(raw)
+        except ValueError:
+            messagebox.showwarning("Invalid Input", "Please enter a whole number!")
+            self.answer_var.set("")
+            return
+
+        matched, points = self.isCorrect(user_val, self.correct_answer, self.attempt)
+        if matched:
+            self.question_done = True
+            self._cancel_timers()
+            self.score += points
+            self.advance_id = self.root.after(750, self._next_question)
+        elif self.attempt == 1:
+            self.attempt = 2
+            self.answer_var.set("")
+        else:
+            self.question_done = True
+            self._cancel_timers()
+            self.hearts -= 1
+            self.hearts_lbl.config(text=f"Hearts: {self._hearts_text()}")
+            self.advance_id = self.root.after(1200, self._next_question)
+
+    # Calculate the player's final grade
+    def _calculate_rank(self, score: int) -> str:
+        if score > 90:
+            return "A+"
+        if score >= 80:
+            return "A"
+        if score >= 70:
+            return "B"
+        if score >= 60:
+            return "C"
+        if score >= 50:
+            return "D"
+        return "F"
+
+    # Display the final score, rank and replay options
+    def displayResults(self, score: int, game_over: bool = False) -> None:
+        self._clear_ui()
+        rank = self._calculate_rank(score)
+        heading = "GAME OVER!" if game_over else "QUIZ COMPLETE!"
+        heading_color = "#f87171" if game_over else "#fde047"
+
+        card = tk.Frame(self.root, bg="#0f172a", bd=3, relief="ridge", padx=26, pady=18)
+        self.canvas.create_window(475, 218, window=card)
+
+        tk.Label(
+            card, text=heading, font=("Comic Sans MS", 19, "bold"),
+            bg="#0f172a", fg=heading_color
+        ).pack(pady=(0, 6))
+
+        tk.Label(
+            card, text=f"Final Score: {score} / 100   |   Hearts: {self.hearts}/{MAX_HEARTS}",
+            font=("Arial", 13, "bold"), bg="#0f172a", fg="white"
+        ).pack(pady=3)
+
+        tk.Label(
+            card, text=f"Rank: {rank}", font=("Comic Sans MS", 22, "bold"),
+            bg="#0f172a", fg="#4ade80"
+        ).pack(pady=6)
+
+        tk.Label(
+            card, text="Would you like to play again?", font=("Arial", 11),
+            bg="#0f172a", fg="#cbd5e1"
+        ).pack(pady=(4, 10))
+
+        # Buttons to restart or quit the game
+        btn_row = tk.Frame(card, bg="#0f172a")
+        btn_row.pack()
+        tk.Button(
+            btn_row, text="Play Again", font=("Arial", 11, "bold"),
+            bg="#16a34a", fg="white", padx=14, pady=6, cursor="hand2",
+            command=self.displayMenu
+        ).pack(side="left", padx=8)
+        tk.Button(
+            btn_row, text="Quit", font=("Arial", 11, "bold"),
+            bg="#475569", fg="white", padx=14, pady=6, cursor="hand2",
+            command=self.root.destroy
+        ).pack(side="left", padx=8)
+
+
+# Run the game
+if __name__ == "__main__":
+    app_root = tk.Tk()
+    AlienMathsQuiz(app_root)
+    app_root.mainloop()
