@@ -152,3 +152,155 @@ def showPunchline():
 def quitApp():
     if messagebox.askyesno("Quit", "Leaving already? Want to quit the app?"):
         root.destroy()
+
+        # Creating main application
+root = Tk()
+root.title("Alexa Tell Me a Joke!")
+root.geometry(f"{WIDTH}x{HEIGHT}")
+root.resizable(0, 0)
+
+loadJokes()
+
+container = Frame(root)
+container.pack(fill=BOTH, expand=True)
+
+# ---- loading screen
+loading_frame = Frame(container)
+loading_frame.place(x=0, y=0, width=WIDTH, height=HEIGHT)
+loading_canvas = Canvas(loading_frame, width=WIDTH, height=HEIGHT, highlightthickness=0)
+loading_canvas.pack()
+loading_canvas.create_rectangle(0, 0, WIDTH, HEIGHT, fill=LOADING_BLUE, outline=LOADING_BLUE)
+#loading background image
+img_path = findImage()
+if img_path:
+    try:
+        raw_photo = PhotoImage(file=img_path)
+        loading_photo = scalePhoto(raw_photo, WIDTH, WIDTH * 9 // 16)
+        loading_canvas.create_image(
+            WIDTH // 2, (WIDTH * 9 // 16) // 2, image=loading_photo, anchor=CENTER
+        )
+        joke_photo = scalePhoto(raw_photo, WIDTH, HEIGHT)
+    except TclError as err:
+        messagebox.showerror("Image Error", f"Found {img_path}, but Tkinter could not open it:\n{err}")
+else:
+    messagebox.showwarning(
+        "Image Not Found",
+        f"Put your PNG image inside:\n{os.path.join(BASE_DIR, 'resources')}\nor next to this script:\n{BASE_DIR}",
+    )
+
+
+style = ttk.Style()
+style.theme_use("clam")
+style.configure(
+    "Kids.Horizontal.TProgressbar",
+    troughcolor="white",
+    background="#FF595E",
+    bordercolor="#7B2CBF",
+    lightcolor="#FF9AA2",
+    darkcolor="#FF595E",
+    thickness=26,
+)
+progress_bar = ttk.Progressbar(
+    loading_frame,
+    style="Kids.Horizontal.TProgressbar",
+    length=380,
+    maximum=100,
+    mode="determinate",
+)
+loading_canvas.create_window(WIDTH // 2, 400, window=progress_bar)
+loading_text = Label(
+    loading_frame,
+    text="Loading...",
+    font=("Comic Sans MS", 15, "bold"),
+    bg=LOADING_BLUE,
+    fg="white",
+)
+loading_canvas.create_window(WIDTH // 2, 443, window=loading_text)
+
+# ---- joke screen
+joke_frame = Frame(container)
+joke_frame.place(x=0, y=0, width=WIDTH, height=HEIGHT)
+joke_canvas = Canvas(joke_frame, width=WIDTH, height=HEIGHT, highlightthickness=0)
+joke_canvas.pack()
+joke_canvas.create_rectangle(0, 0, WIDTH, HEIGHT, fill=LOADING_BLUE, outline=LOADING_BLUE)
+
+if joke_photo is not None:
+    joke_canvas.create_image(WIDTH // 2, HEIGHT // 2, image=joke_photo, anchor=CENTER)
+
+joke_canvas.create_text(
+    WIDTH // 2,
+    35,
+    text="Alexa, Tell Me a Joke!",
+    font=("Comic Sans MS", 28, "bold"),
+    fill="#7B2CBF",
+)
+
+BTN = dict(font=("Comic Sans MS", 13, "bold"), fg="white", bd=0, cursor="hand2", padx=14, pady=6)
+
+joke_button = Button(
+    joke_frame,
+    text="Alexa tell me a Joke",
+    bg="#FF595E",
+    activebackground="#e04348",
+    command=tellJoke,
+    **BTN,
+)
+joke_canvas.create_window(WIDTH // 2, 90, window=joke_button)
+
+# speech bubble for setup + punchline
+joke_canvas.create_rectangle(70, 130, 570, 300, fill="white", outline="#7B2CBF", width=4)
+setup_label = Label(
+    joke_frame,
+    text="",
+    font=("Comic Sans MS", 17, "bold"),
+    bg="white",
+    fg="#1982C4",
+    wraplength=450,
+    justify=CENTER,
+)
+joke_canvas.create_window(WIDTH // 2, 185, window=setup_label)
+punchline_label = Label(
+    joke_frame,
+    text="",
+    font=("Comic Sans MS", 17, "bold"),
+    bg="white",
+    fg="#FF595E",
+    wraplength=450,
+    justify=CENTER,
+)
+joke_canvas.create_window(WIDTH // 2, 255, window=punchline_label)
+
+punchline_button = Button(
+    joke_frame,
+    text="Show Punchline",
+    bg="#1982C4",
+    activebackground="#136a9f",
+    command=showPunchline,
+    **BTN,
+)
+joke_canvas.create_window(210, 345, window=punchline_button)
+
+next_button = Button(
+    joke_frame,
+    text="Next Joke",
+    bg="#8AC926",
+    activebackground="#76ad1f",
+    command=tellJoke,
+    **BTN,
+)
+joke_canvas.create_window(380, 345, window=next_button)
+
+quit_button = Button(
+    joke_frame,
+    text="Quit",
+    bg="#7B2CBF",
+    activebackground="#621f9b",
+    command=quitApp,
+    **BTN,
+)
+joke_canvas.create_window(520, 345, window=quit_button)
+
+# ---- start with the loading screen
+switch_to_frame(loading_frame)
+root.after(300, animateLoading)
+root.mainloop()
